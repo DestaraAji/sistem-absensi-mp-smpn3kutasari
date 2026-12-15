@@ -1,14 +1,508 @@
-CREATE TABLE IF NOT EXISTS public.admin_users (
-    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-    username TEXT UNIQUE NOT NULL
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Absensi Merpati Putih - SMPN 3 Kutasari</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#f2f3f5;
+ color:#222;
+}
+header{
+ background:linear-gradient(135deg,#790019,#bd1734);
+ color:white;
+ text-align:center;
+ padding:28px 15px;
+}
+header h1{font-size:25px;margin:0}
+header p{margin:9px 0}
+.waktu{
+ margin-top:18px;
+ font-weight:bold;
+ line-height:1.8;
+}
+#hariTanggal{font-size:16px}
+#jamSekarang{font-size:29px;letter-spacing:2px}
+main{max-width:900px;margin:25px auto;padding:0 15px}
+.card{
+ background:white;
+ padding:22px;
+ border-radius:14px;
+ margin-bottom:20px;
+ box-shadow:0 3px 15px #00000010;
+}
+h2{color:#a20e2b;margin-top:0}
+label{font-weight:bold;font-size:14px}
+input,select,textarea{
+ width:100%;
+ padding:13px;
+ margin:8px 0 17px;
+ border:1px solid #ccc;
+ border-radius:8px;
+ font-size:15px;
+}
+textarea{min-height:85px;resize:vertical}
+button{
+ background:#a20e2b;
+ color:white;
+ border:0;
+ padding:12px 18px;
+ border-radius:8px;
+ cursor:pointer;
+ font-weight:bold;
+}
+button:disabled{opacity:.5;cursor:not-allowed}
+.secondary{background:#555}
+.danger{background:#b42318}
+.hidden{display:none!important}
+.notice{
+ padding:13px;
+ border-radius:8px;
+ margin-top:13px;
+ line-height:1.5;
+ display:none;
+}
+.success{background:#dcfce7;color:#166534}
+.error{background:#fee2e2;color:#991b1b}
+.info{background:#dbeafe;color:#1e40af}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 18px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{
+ padding:11px;
+ border-bottom:1px solid #ddd;
+ text-align:left;
+ font-size:13px;
+}
+th{background:#f3f4f6}
+footer{text-align:center;color:#777;padding:22px;font-size:13px}
+@media(max-width:500px){
+ header h1{font-size:21px}
+ #jamSekarang{font-size:25px}
+ .card{padding:17px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <h1>ABSENSI MERPATI PUTIH</h1>
+ <p>KOLAT SMP NEGERI 3 KUTASARI</p>
+ <div class="waktu">
+  <div id="hariTanggal">Memuat tanggal...</div>
+  <div id="jamSekarang">00:00:00 WIB</div>
+ </div>
+</header>
+
+<main>
+
+<section class="card">
+ <h2>Form Absensi Anggota</h2>
+
+ <form id="formAbsensi">
+  <label>Nama Lengkap</label>
+  <input id="nama" type="text" placeholder="Masukkan nama lengkap" required minlength="2">
+
+  <label>Kelas</label>
+  <input id="kelas" type="text" placeholder="Contoh: VIII A" required>
+
+  <label>Status Kehadiran</label>
+  <select id="status" required>
+   <option value="Hadir">Hadir</option>
+   <option value="Sakit">Sakit</option>
+   <option value="Izin">Izin</option>
+  </select>
+
+  <div id="alasanBox" class="hidden">
+   <label>Alasan Izin</label>
+   <textarea id="alasan" placeholder="Tuliskan alasan izin"></textarea>
+  </div>
+
+  <label>Materi Latihan</label>
+  <textarea id="materi" placeholder="Masukkan materi latihan" required></textarea>
+
+  <button id="btnKirim" type="submit">Kirim Absensi</button>
+  <div id="pesanAbsensi" class="notice"></div>
+ </form>
+</section>
+
+<section class="card">
+ <h2>Login Admin</h2>
+
+ <label>Username</label>
+ <input id="username" type="text" placeholder="Username admin">
+
+ <label>Password</label>
+ <input id="password" type="password" placeholder="Password admin">
+
+ <button id="btnLogin" type="button">Masuk</button>
+ <div id="pesanLogin" class="notice"></div>
+</section>
+
+<section class="card hidden" id="dashboard">
+ <h2>Dashboard Admin</h2>
+
+ <p id="jumlah">Jumlah absensi: 0</p>
+
+ <label>Filter Tanggal</label>
+ <input id="filterTanggal" type="date">
+
+ <label>Filter Kelas</label>
+ <input id="filterKelas" type="text" placeholder="Masukkan kelas">
+
+ <div class="actions">
+  <button id="btnFilter">Filter</button>
+  <button id="btnReset" class="secondary">Reset</button>
+  <button id="btnRefresh" class="secondary">Muat Ulang</button>
+  <button id="btnLogout" class="danger">Keluar</button>
+ </div>
+
+ <div id="pesanDashboard" class="notice"></div>
+
+ <div class="table-wrap">
+  <table>
+   <thead>
+    <tr>
+     <th>Nama</th>
+     <th>Kelas</th>
+     <th>Status</th>
+     <th>Materi</th>
+     <th>Hari & Waktu</th>
+     <th>Aksi</th>
+    </tr>
+   </thead>
+   <tbody id="daftarAbsensi"></tbody>
+  </table>
+ </div>
+</section>
+
+</main>
+
+<footer>
+ Merpati Putih • Kolat SMP Negeri 3 Kutasari
+</footer>
+
+<script>
+"use strict";
+
+// =====================================
+// KONFIGURASI SUPABASE
+// =====================================
+
+const SUPABASE_URL = "https://zukthexhwznqmoeovnqd.supabase.co";
+const SUPABASE_KEY = "sb_publishable_doXIbsJ3aeUzzuB86aH9vA_vVbfKG-8";
+
+const db = window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY
 );
 
-ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
+const $ = id => document.getElementById(id);
 
-GRANT SELECT ON public.admin_users TO authenticated;
+// =====================================
+// HARI, TANGGAL DAN JAM WIB
+// =====================================
 
-CREATE POLICY "Admin dapat membaca username sendiri"
-ON public.admin_users
-FOR SELECT
-TO authenticated
-USING (id = auth.uid());
+const formatTanggal = new Intl.DateTimeFormat("id-ID",{
+ timeZone:"Asia/Jakarta",
+ weekday:"long",
+ day:"numeric",
+ month:"long",
+ year:"numeric"
+});
+
+const formatJam = new Intl.DateTimeFormat("id-ID",{
+ timeZone:"Asia/Jakarta",
+ hour:"2-digit",
+ minute:"2-digit",
+ second:"2-digit",
+ hour12:false
+});
+
+function perbaruiWaktu(){
+ const sekarang = new Date();
+
+ $("hariTanggal").textContent =
+  formatTanggal.format(sekarang);
+
+ $("jamSekarang").textContent =
+  formatJam.format(sekarang)+" WIB";
+}
+
+perbaruiWaktu();
+setInterval(perbaruiWaktu,1000);
+
+// =====================================
+// NOTIFIKASI
+// =====================================
+
+function pesan(id,teks,jenis){
+ const el = $(id);
+ el.textContent = teks;
+ el.className = "notice "+jenis;
+ el.style.display = "block";
+}
+
+function hapusPesan(id){
+ $(id).style.display = "none";
+}
+
+// =====================================
+// FORM ALASAN IZIN
+// =====================================
+
+function tampilkanAlasan(){
+ const izin = $("status").value === "Izin";
+
+ $("alasanBox").classList.toggle("hidden",!izin);
+ $("alasan").required = izin;
+}
+
+$("status").addEventListener("change",tampilkanAlasan);
+
+// =====================================
+// KIRIM ABSENSI
+// =====================================
+
+$("formAbsensi").addEventListener("submit",async function(e){
+ e.preventDefault();
+ hapusPesan("pesanAbsensi");
+
+ const nama = $("nama").value.trim();
+ const kelas = $("kelas").value.trim();
+ const status = $("status").value;
+ const alasan = $("alasan").value.trim();
+ const materi = $("materi").value.trim();
+
+ if(!nama || !kelas || !materi){
+  pesan("pesanAbsensi","Mohon lengkapi semua data.","error");
+  return;
+ }
+
+ if(status==="Izin" && !alasan){
+  pesan("pesanAbsensi","Alasan izin wajib diisi.","error");
+  return;
+ }
+
+ $("btnKirim").disabled = true;
+ $("btnKirim").textContent = "Mengirim...";
+
+ try{
+  const {error} = await db.from("absensi").insert([{
+   nama,
+   kelas,
+   status,
+   alasan:status==="Izin"?alasan:null,
+   materi
+  }]);
+
+  if(error) throw error;
+
+  $("formAbsensi").reset();
+  tampilkanAlasan();
+
+  pesan(
+   "pesanAbsensi",
+   "Berhasil! Absensi kamu sudah tersimpan.",
+   "success"
+  );
+
+ }catch(error){
+  console.error(error);
+  pesan(
+   "pesanAbsensi",
+   "Gagal mengirim absensi: "+error.message,
+   "error"
+  );
+ }finally{
+  $("btnKirim").disabled = false;
+  $("btnKirim").textContent = "Kirim Absensi";
+ }
+});
+
+// =====================================
+// LOGIN ADMIN
+// =====================================
+
+$("btnLogin").addEventListener("click",async function(){
+ hapusPesan("pesanLogin");
+
+ const username = $("username").value.trim();
+ const password = $("password").value;
+
+ if(username!=="admin" || !password){
+  pesan("pesanLogin","Username atau password belum diisi dengan benar.","error");
+  return;
+ }
+
+ $("btnLogin").disabled = true;
+ $("btnLogin").textContent = "Memeriksa...";
+
+ try{
+  const {data:akun,error:akunError} = await db
+   .from("admin_users")
+   .select("username")
+   .eq("username","admin")
+   .maybeSingle();
+
+  if(akunError) throw akunError;
+  if(!akun) throw new Error("Akun admin belum terdaftar.");
+
+  const {error} = await db.auth.signInWithPassword({
+   email:"destaraaji15@gmail.com",
+   password:password
+  });
+
+  if(error) throw error;
+
+  pesan("pesanLogin","Login berhasil!","success");
+  $("dashboard").classList.remove("hidden");
+
+  await muatData();
+
+ }catch(error){
+  console.error(error);
+  pesan("pesanLogin","Login gagal: "+error.message,"error");
+ }finally{
+  $("btnLogin").disabled = false;
+  $("btnLogin").textContent = "Masuk";
+ }
+});
+
+// =====================================
+// TAMPILKAN DATA ABSENSI
+// =====================================
+
+async function muatData(){
+ $("jumlah").textContent = "Memuat data...";
+ $("daftarAbsensi").innerHTML = "";
+
+ try{
+  let query = db.from("absensi")
+   .select("*")
+   .order("waktu",{ascending:false})
+   .limit(500);
+
+  if($("filterTanggal").value){
+   query = query.eq("tanggal",$("filterTanggal").value);
+  }
+
+  if($("filterKelas").value.trim()){
+   query = query.ilike(
+    "kelas",
+    "%"+$("filterKelas").value.trim()+"%"
+   );
+  }
+
+  const {data,error} = await query;
+  if(error) throw error;
+
+  $("jumlah").textContent = "Jumlah absensi: "+data.length;
+
+  if(data.length===0){
+   $("daftarAbsensi").innerHTML =
+    '<tr><td colspan="6">Belum ada data absensi.</td></tr>';
+   return;
+  }
+
+  data.forEach(item=>{
+   const tr = document.createElement("tr");
+
+   [item.nama,item.kelas,item.status,item.materi].forEach(value=>{
+    const td = document.createElement("td");
+    td.textContent = value || "-";
+    tr.appendChild(td);
+   });
+
+   const tdWaktu = document.createElement("td");
+   const tanggalWaktu = new Date(item.waktu);
+
+   tdWaktu.textContent = new Intl.DateTimeFormat("id-ID",{
+    timeZone:"Asia/Jakarta",
+    weekday:"short",
+    day:"2-digit",
+    month:"short",
+    year:"numeric",
+    hour:"2-digit",
+    minute:"2-digit",
+    second:"2-digit",
+    hour12:false
+   }).format(tanggalWaktu)+" WIB";
+
+   tr.appendChild(tdWaktu);
+
+   const tdAksi = document.createElement("td");
+   const btn = document.createElement("button");
+
+   btn.textContent = "Hapus";
+   btn.className = "danger";
+   btn.onclick = ()=>hapusAbsensi(item.id);
+
+   tdAksi.appendChild(btn);
+   tr.appendChild(tdAksi);
+
+   $("daftarAbsensi").appendChild(tr);
+  });
+
+ }catch(error){
+  console.error(error);
+  $("jumlah").textContent = "Gagal memuat: "+error.message;
+ }
+}
+
+// =====================================
+// HAPUS ABSENSI
+// =====================================
+
+async function hapusAbsensi(id){
+ if(!confirm("Yakin ingin menghapus data ini?")) return;
+
+ try{
+  const {error} = await db
+   .from("absensi")
+   .delete()
+   .eq("id",id);
+
+  if(error) throw error;
+
+  pesan("pesanDashboard","Data berhasil dihapus.","success");
+  await muatData();
+
+ }catch(error){
+  pesan("pesanDashboard","Gagal menghapus: "+error.message,"error");
+ }
+}
+
+// =====================================
+// FILTER DAN TOMBOL DASHBOARD
+// =====================================
+
+$("btnFilter").onclick = muatData;
+$("btnRefresh").onclick = muatData;
+
+$("btnReset").onclick = ()=>{
+ $("filterTanggal").value = "";
+ $("filterKelas").value = "";
+ muatData();
+};
+
+$("btnLogout").onclick = async()=>{
+ await db.auth.signOut();
+
+ $("dashboard").classList.add("hidden");
+ $("password").value = "";
+
+ pesan("pesanLogin","Berhasil keluar dari dashboard.","info");
+};
+</script>
+
+</body>
+</html>
