@@ -1,12 +1,230 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Absensi MP SMPN 3 Kutasari</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Absensi MP SMPN 3 Kutasari</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5f7;font-family:Arial,sans-serif;color:#222}
+header{background:#b51224;color:white;text-align:center;padding:25px 15px}
+header h1{margin:0;font-size:25px}
+header p{margin:8px 0 0}
+.container{max-width:650px;margin:25px auto;padding:0 15px}
+.card{background:white;border-radius:14px;padding:22px;margin-bottom:18px;box-shadow:0 3px 14px #00000012}
+h2{margin-top:0;color:#b51224}
+input,select,textarea{width:100%;padding:12px;margin:7px 0 15px;border:1px solid #ccc;border-radius:8px;font-size:15px}
+button{background:#b51224;color:white;border:0;border-radius:8px;padding:12px 18px;cursor:pointer;font-size:15px}
+button:hover{background:#8e0d1c}
+.secondary{background:#555}
+.hidden{display:none}
+small{color:#666}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px;border-bottom:1px solid #ddd;text-align:left}
+.table-wrap{overflow-x:auto}
+footer{text-align:center;padding:20px;color:#777;font-size:13px}
+</style>
 </head>
 <body>
-    <h1>ABSENSI MERPATI PUTIH</h1>
-    <h2>KOLAT SMP NEGERI 3 KUTASARI</h2>
+<header>
+<h1>ABSENSI MERPATI PUTIH</h1>
+<p>KOLAT SMP NEGERI 3 KUTASARI</p>
+</header>
+
+<div class="container">
+<section class="card" id="formSection">
+<h2>Form Absensi Anggota</h2>
+<form id="formAbsensi">
+<label>Nama lengkap</label>
+<input id="nama" required minlength="2" placeholder="Masukkan nama">
+
+<label>Kelas</label>
+<input id="kelas" required placeholder="Contoh: VII A">
+
+<label>Status kehadiran</label>
+<select id="status" required>
+<option value="Hadir">Hadir</option>
+<option value="Sakit">Sakit</option>
+<option value="Izin">Izin</option>
+</select>
+
+<div id="alasanBox" class="hidden">
+<label>Alasan izin</label>
+<textarea id="alasan" placeholder="Tuliskan alasan izin"></textarea>
+</div>
+
+<label>Materi latihan</label>
+<textarea id="materi" required minlength="2" placeholder="Materi latihan hari ini"></textarea>
+
+<button type="submit" id="kirim">Kirim Absensi</button>
+<p id="pesan"></p>
+</form>
+</section>
+
+<section class="card">
+<h2>Login Admin</h2>
+<input id="username" placeholder="Username admin">
+<input id="password" type="password" placeholder="Password admin">
+<button id="loginBtn">Masuk</button>
+<p id="loginPesan"></p>
+</section>
+
+<section class="card hidden" id="dashboard">
+<h2>Dashboard Admin</h2>
+<p id="jumlah">Memuat data...</p>
+<button class="secondary" id="refresh">Muat ulang</button>
+<button class="secondary" id="logout">Keluar</button>
+<hr>
+<label>Filter tanggal</label>
+<input type="date" id="filterTanggal">
+<label>Filter kelas</label>
+<input id="filterKelas" placeholder="Masukkan kelas">
+<button id="filterBtn">Terapkan Filter</button>
+<button class="secondary" id="resetBtn">Reset</button>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Nama</th><th>Kelas</th><th>Status</th><th>Materi</th><th>Tanggal</th><th>Aksi</th></tr>
+</thead>
+<tbody id="daftar"></tbody>
+</table>
+</div>
+</section>
+</div>
+<footer>Merpati Putih • Kolat SMP Negeri 3 Kutasari</footer>
+
+<script>
+const SUPABASE_URL = "https://zukthexhwznqmoeovnqd.supabase.co
+";
+const SUPABASE_KEY = "sb_publishable_doXIbsJ3aeUzzuB86aH9vA_vVbfKG-8";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let adminLogin = false;
+
+const $ = id => document.getElementById(id);
+
+$("status").addEventListener("change",()=>{
+  const izin = $("status").value === "Izin";
+  $("alasanBox").classList.toggle("hidden",!izin);
+  $("alasan").required = izin;
+});
+
+$("formAbsensi").addEventListener("submit",async(e)=>{
+  e.preventDefault();
+  $("kirim").disabled=true;
+  $("pesan").textContent="Mengirim absensi...";
+
+  const status=$("status").value;
+  const data={
+    nama:$("nama").value.trim(),
+    kelas:$("kelas").value.trim(),
+    status,
+    alasan:status==="Izin"?$("alasan").value.trim():null,
+    materi:$("materi").value.trim()
+  };
+
+  const {error}=await supabaseClient.from("absensi").insert(data);
+
+  $("kirim").disabled=false;
+
+  if(error){
+    $("pesan").textContent="Gagal menyimpan: "+error.message;
+  }else{
+    $("formAbsensi").reset();
+    $("alasanBox").classList.add("hidden");
+    $("pesan").textContent="Absensi berhasil! Tetap semangat latihan dan lebih rajin lagi!";
+  }
+});
+
+async function loadData(){
+  $("jumlah").textContent="Memuat data...";
+  let query=supabaseClient.from("absensi").select("*").order("waktu",{ascending:false}).limit(500);
+
+  if($("filterTanggal").value) query=query.eq("tanggal",$("filterTanggal").value);
+  if($("filterKelas").value.trim()) query=query.ilike("kelas","%"+$("filterKelas").value.trim()+"%");
+
+  const {data,error}=await query;
+  if(error){$("jumlah").textContent="Gagal memuat data: "+error.message;return;}
+
+  $("jumlah").textContent="Jumlah absensi: "+data.length;
+  $("daftar").innerHTML="";
+
+  data.forEach(item=>{
+    const tr=document.createElement("tr");
+    [item.nama,item.kelas,item.status,item.materi,item.tanggal].forEach(value=>{
+      const td=document.createElement("td");
+      td.textContent=value??"-";
+      tr.appendChild(td);
+    });
+
+    const td=document.createElement("td");
+    const btn=document.createElement("button");
+    btn.textContent="Hapus";
+    btn.addEventListener("click",()=>hapus(item.id));
+    td.appendChild(btn);
+    tr.appendChild(td);
+    $("daftar").appendChild(tr);
+  });
+}
+
+async function hapus(id){
+  if(!confirm("Hapus data absensi ini?"))return;
+  const {error}=await supabaseClient.from("absensi").delete().eq("id",id);
+  if(error)alert("Gagal menghapus: "+error.message);
+  else loadData();
+}
+
+async function cekAdmin(){
+  const {data:{session}}=await supabaseClient.auth.getSession();
+  adminLogin=!!session;
+  $("dashboard").classList.toggle("hidden",!adminLogin);
+  if(adminLogin)await loadData();
+}
+
+$("loginBtn").addEventListener("click",async()=>{
+  $("loginPesan").textContent="Memeriksa login...";
+  const username=$("username").value.trim();
+  const password=$("password").value;
+
+  if(username!=="admin"){
+    $("loginPesan").textContent="Username salah.";
+    return;
+  }
+
+  // Login memakai email internal Supabase.
+  const {error}=await supabaseClient.auth.signInWithPassword({
+    email:"destaraaji15@gmail.com",
+    password
+  });
+
+  if(error){
+    $("loginPesan").textContent="Login gagal. Periksa password.";
+  }else{
+    $("loginPesan").textContent="Login berhasil.";
+    $("password").value="";
+    await cekAdmin();
+  }
+});
+
+$("logout").addEventListener("click",async()=>{
+  await supabaseClient.auth.signOut();
+  adminLogin=false;
+  $("dashboard").classList.add("hidden");
+  $("loginPesan").textContent="Kamu sudah keluar.";
+});
+
+$("refresh").addEventListener("click",loadData);
+$("filterBtn").addEventListener("click",loadData);
+$("resetBtn").addEventListener("click",()=>{
+  $("filterTanggal").value="";
+  $("filterKelas").value="";
+  loadData();
+});
+
+cekAdmin();
+</script>
 </body>
 </html>
+
