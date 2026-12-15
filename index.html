@@ -331,15 +331,16 @@ $("formAbsensi").addEventListener("submit",async function(e){
 // =====================================
 // LOGIN ADMIN
 // =====================================
+// LOGIN ADMIN
 
-$("btnLogin").addEventListener("click",async function(){
+ $("btnLogin").addEventListener("click", async function(){
  hapusPesan("pesanLogin");
 
  const username = $("username").value.trim();
  const password = $("password").value;
 
- if(username!=="admin" || !password){
-  pesan("pesanLogin","Username atau password belum diisi dengan benar.","error");
+ if(username !== "admin" || !password){
+  pesan("pesanLogin","Username atau password salah.","error");
   return;
  }
 
@@ -347,18 +348,9 @@ $("btnLogin").addEventListener("click",async function(){
  $("btnLogin").textContent = "Memeriksa...";
 
  try{
-  const {data:akun,error:akunError} = await db
-   .from("admin_users")
-   .select("username")
-   .eq("username","admin")
-   .maybeSingle();
-
-  if(akunError) throw akunError;
-  if(!akun) throw new Error("Akun admin belum terdaftar.");
-
   const {error} = await db.auth.signInWithPassword({
-   email:"destaraaji15@gmail.com",
-   password:password
+   email: "destaraaji15@gmail.com",
+   password: password
   });
 
   if(error) throw error;
